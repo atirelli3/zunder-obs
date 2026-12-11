@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+# @zunder.name Obsidian
+# @zunder.prefix obs
+# @zunder.help obs [text] — search notes by title and path; tag:x filters by tag; searchContent in obsidian.toml adds exact content matches
+# @zunder.help obs starred [text] — bookmarked notes
+# @zunder.help obs random — open a random note
+# @zunder.help obs vault [name] — open a vault in Obsidian
+# @zunder.help obs workspace [name] — open an Obsidian workspace (needs Advanced URI and the Workspaces core plugin)
+# @zunder.help obs daily [text] — open the daily note, or append text to it (needs Advanced URI and Daily notes)
+# @zunder.help obs new <name> [@folder] [#tag] [-- content] — create a note
+# @zunder.help obs task <text> [-- due] — append a task to the note set in obsidian.toml (needs Advanced URI)
+# @zunder.help obs capture daily|todo|shopping <text> — append to an existing note, no Advanced URI needed
+# @zunder.help obs actions [title] [text] — run, create (actions new), import and export custom append actions
+# @zunder.help obs media [.ext] [filter] — images, video, audio and PDFs of the vault
+# @zunder.help obs sort [order] — choose how the note lists are sorted
+# @zunder.help obs settings — open ~/.config/zunder/obsidian.toml (the Raycast preferences)
+# Obsidian: the Raycast "Obsidian" extension (marcjulian, MIT) on zunder: search, create, append, daily note, tasks, capture, custom actions, media.
+import json, os, sys, syslog, traceback
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(sys.argv[0])), "obs.d"))
+import core as C
+import rows as W
+import router
+import verbs
+
+
+def show(q):
+    try: rows = router.build(q)
+    except C.Err as e: rows = [W.err_row(f"obs: {e}")]
+    except Exception as e:
+        syslog.syslog(traceback.format_exc()[:2000])
+        rows = [W.err_row(f"obs: {type(e).__name__}: {e}")]
+    for r in rows:
+        try: line = json.dumps(r, ensure_ascii=False).encode("utf-8").decode("utf-8")
+        except UnicodeError: line = json.dumps(W.err_row("obs: a row with an unreadable name was skipped"), ensure_ascii=False)
+        print(line)
+def main(a):
+    if a == ["--selftest"]:
+        if not sys.stdout.isatty(): sys.exit("obs: --selftest needs a terminal")
+        import selftest
+        selftest.run(sys.modules[__name__])
+    elif len(a) >= 2 and a[0] == "--verb": verbs.run(a[1:])
+    else: show(a[0] if a else "")
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
